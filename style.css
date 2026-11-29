@@ -596,3 +596,12 @@ html[data-space=wh] .res.w, html[data-space=ch] .res.w { color: var(--green); ba
 .wlogo.has { background-color: transparent; } .wlogo.big { width: 56px; height: 56px; border-radius: 14px; }
 .waband .row { gap: 12px; border: none; padding: 0; } .wab-n { font-size: 1.25em; } .waband .wstack { margin-top: 10px; }
 .wagh { display: flex; align-items: center; gap: 8px; }
+.wlogo.lb { width: 40px; height: 40px; border-radius: 10px; } .wlogo.lb.big { width: 56px; height: 56px; border-radius: 14px; }
+/* (v196) 📝 le rapport de bataille */
+.wev { position: relative; padding: 6px 34px 6px 10px; margin: 4px 0; border-left: 3px solid var(--line); border-radius: 6px; background: var(--panel2); font-size: .92em; }
+.wev.me { border-left-color: var(--accent); } .wev.opp { border-left-color: #8b8f9a; }
+.wev-x { position: absolute; top: 4px; right: 4px; border: none; background: none; color: var(--muted); font-size: .9em; }
+.wev-add { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; } .wev-add input { flex: 1; min-width: 140px; } .wev-add select { width: auto; }
+.wrep-sc { display: flex; align-items: center; gap: 10px; margin-top: 10px; } .wrep-sc b { font-size: 1.8em; font-variant-numeric: tabular-nums; }
+.wstats .kpi > span { display: block; white-space: normal; overflow-wrap: anywhere; }
+.wlib-txt { white-space: pre-wrap; font-size: .8em; max-height: 50vh; overflow: auto; margin: 8px 0 0; }
