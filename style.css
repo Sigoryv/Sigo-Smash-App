@@ -94,6 +94,7 @@ a { color: var(--accent); }
 .bk-seed { width: 22px; align-self: stretch; display: flex; align-items: center; justify-content: center; font-size: .78em; color: var(--muted); background: var(--panel2); }
 .bk-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bk-ch { display: inline-flex; gap: 1px; } .bk-sc { width: 18px; text-align: right; }
+.bk-p.empty { padding: 0 6px 0 0; text-align: left; color: var(--muted); }      /* (v191 : pas la marge des messages vides, qui sortait la 2e case du cadre) */
 .bk-p.win { font-weight: 700; } .bk-p.win .bk-sc { color: var(--green); } .bk-p.lose { color: var(--muted); } .bk-p.me .bk-name { color: var(--accent); }
 
 /* v43 : chercher un tournoi */
@@ -588,3 +589,10 @@ html[data-space=wh] .res.w, html[data-space=ch] .res.w { color: var(--green); ba
 .hu-sug button { border: 1px solid var(--line); background: var(--panel2); color: var(--text); border-radius: 14px; padding: 6px 12px; font: inherit; font-size: 14px; }
 .hu-res { text-align: center; } .hu-res.ok { border-color: var(--accent); } .hu-big { font-size: 38px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .hu-m { gap: 8px; } .hu-m.hit { background: color-mix(in srgb, var(--accent) 22%, transparent); border-radius: 8px; }
+/* (v192) 📦 la collection par armée */
+.warmies .chip-b { display: inline-flex; align-items: center; gap: 6px; } .warmies small { color: var(--muted); font-size: .8em; }
+.wfb.xs { width: 20px; height: 20px; border-radius: 5px; font-size: .55em; } .wfb.big { width: 56px; height: 56px; border-radius: 14px; font-size: 1em; }
+.wlogo { --fh: 210; flex: none; display: inline-block; width: 20px; height: 20px; border-radius: 5px; background: hsl(var(--fh) 30% 22% / .5) center / contain no-repeat; }
+.wlogo.has { background-color: transparent; } .wlogo.big { width: 56px; height: 56px; border-radius: 14px; }
+.waband .row { gap: 12px; border: none; padding: 0; } .wab-n { font-size: 1.25em; } .waband .wstack { margin-top: 10px; }
+.wagh { display: flex; align-items: center; gap: 8px; }
