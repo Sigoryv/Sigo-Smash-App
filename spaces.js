@@ -65,7 +65,7 @@ function closeSheetQuiet() { $("#sheet-back").hidden = true; }
 
 /* ------------------------------------------------------------ 🗂 les données des espaces (à plat, datées, comme sur les PC) */
 const ESP_DOC = "pc/espaces.enc.json";
-const espIn = (k) => /^(wh:(coll|list|game|live|paint|cfg|art|uimg)(:|$)|ch:(cfg|learn|rep)(:|$)|df:(alm|shoplist|pinfo)$|df:(have|team|char):|df:cfg:(goals|pins)$|file:warhammer\/photos\/)/.test(k);     // (🧙 v180 : + Dofus)     // (v78 : + tes images Warhammer, ajoutables d'ici)
+const espIn = (k) => /^(wh:(coll|list|game|live|paint|cfg|art|uimg|lib)(:|$)|ch:(cfg|learn|rep)(:|$)|df:(alm|shoplist|pinfo)$|df:(have|team|char):|df:cfg:(goals|pins)$|file:warhammer\/photos\/)/.test(k);     // (🧙 v180 : + Dofus)     // (v78 : + tes images Warhammer, ajoutables d'ici)
 const E = {
   get: (k) => (D.esp.flat[k] === undefined ? undefined : structuredClone(D.esp.flat[k])),     // (une copie : la modifier ne change rien tant qu'on ne fait pas E.set)
   set(k, v) {
@@ -141,7 +141,7 @@ async function espImg(name) {
       try { if (self.caches) await (await caches.open("sigo-esp-img")).put("/" + h, new Response(blob, { headers: { "Content-Type": type } })); } catch (_) {}
     }
     const u = URL.createObjectURL(blob); ESPI.urls.set(h, u); return u;
-  })().catch(() => ""));
+  })().catch(() => "").then((u) => { if (!u) ESPI.busy.delete(h); return u; }));     // (v193 : pas encore là ? on réessaiera)
   return ESPI.busy.get(h);
 }
 /** après l'affichage : les [data-eimg] reçoivent leur image */
