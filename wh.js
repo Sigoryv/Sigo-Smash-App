@@ -69,6 +69,14 @@ function wOwn(u, coll) {
   return !all ? '<span class="wown ko">✗ manque</span>' : p ? '<span class="wown ok">✓ peinte</span>' : all - n(["grappe"]) ? '<span class="wown mid">◐ montée</span>' : '<span class="wown low">○ grappe</span>';
 }
 const wPic = (name, unitId) => { const coll = E.list("wh:coll:"), c = coll.find((x) => unitId && x.unit_id === unitId && x.photos?.length); return wUimg(wKey(name)) || c?.photos?.[0] || ""; };
+/** (v193) le logo de ton armée pour une faction (une liste) : l'armée de ta collection qui a cette faction (la plus grosse avec un logo) */
+function wFacLogo(fac) {
+  if (!fac) return "";
+  const n = new Map(); for (const x of E.list("wh:coll:")) if (x.faction === fac) { const g = x.project || x.faction; n.set(g, (n.get(g) || 0) + WHS.reduce((a, [k]) => a + (x.counts?.[k] || 0), 0)); }
+  const g = [...n].sort((a, b) => b[1] - a[1]).map(([g]) => g).find((g) => wArt("logo:" + wKey(g)));
+  return g ? wArt("logo:" + wKey(g)) : wArt("logo:" + wKey(fac));
+}
+const wLogoBadge = (fac, cls = "") => { const l = wFacLogo(fac); return l ? `<span class="wlogo lb ${cls}" data-eimg="${esc(l)}" style="--fh:${wHue(fac)}"></span>` : wBadge(fac); };
 const wThumb = (name, fac, unitId, cls = "wth") => { const p = wPic(name, unitId); return `<span class="${cls}" style="--fh:${wHue(fac)}" ${p ? `data-eimg="${esc(p)}"` : ""}>${esc(initials(name))}</span>`; };
 
 /* ------------------------------------------------------------ 📋 les listes */
@@ -80,10 +88,30 @@ function viewWLists() {
   const warn = D.espErr ? `<div class="card err small">⚠ ${esc(D.espErr)}</div>` : D.espNone ? '<div class="card small muted">☁ Dans le Hub, lance une fois la synchro entre PC (☁ en bas à gauche) : c\'est elle qui apporte tes listes, ta collection et tes parties.</div>' : "";
   return `${warn}<div class="lu-h"><h2>📋 Listes d'armée</h2><button class="btn" data-wact="list-new">＋ Liste</button></div>
     ${lists.map((l) => { const t = wTotal(l), art = wArt("list:" + l.id) || wArt("faction:" + wKey(l.faction));
-      return `<div class="card wl-c" data-wlist="${esc(l.id)}" style="--fh:${wHue(l.faction)}">${art ? `<div class="wl-art" data-eimg="${esc(art)}"></div>` : ""}<div class="row" style="border:none;padding:0">${wBadge(l.faction)}
+      return `<div class="card wl-c" data-wlist="${esc(l.id)}" style="--fh:${wHue(l.faction)}">${art ? `<div class="wl-art" data-eimg="${esc(art)}"></div>` : ""}<div class="row" style="border:none;padding:0">${wLogoBadge(l.faction)}
         <div class="grow"><div><b>${esc(l.name)}</b></div><div class="muted small">${esc(l.faction)}${l.detachment ? " · " + esc(l.detachment) : ""} · ${l.units.length} unités</div></div>
         <div style="text-align:right"><b class="${t > l.target ? "l" : ""}">${t}</b><div class="muted small">/ ${l.target}</div></div></div>
-        <div class="bar"><span style="width:${Math.min(100, (100 * t) / (l.target || 1))}%"></span></div></div>`; }).join("") || '<div class="empty">Aucune liste : crée-en une, ou fais-la dans le Hub.</div>'}`;
+        <div class="bar"><span style="width:${Math.min(100, (100 * t) / (l.target || 1))}%"></span></div></div>`; }).join("") || '<div class="empty">Aucune liste : crée-en une, ou fais-la dans le Hub.</div>'}
+    ${wLibBlock()}`;
+}
+/* 📚 (v198) la bibliothèque : les listes rangées dans le Hub (importées), à chercher et à relire */
+function wLibBlock() {
+  const all = E.list("wh:lib:"); if (!all.length) return "";
+  const q = (WHP.lq || "").toLowerCase().trim();
+  const xs = all.filter((x) => !q || [x.name, x.faction, x.detachment, x.event, x.player, ...(x.tags || []), ...(x.units || []).map((u) => u.name)].join(" ").toLowerCase().includes(q));
+  return `<h2>📚 Bibliothèque</h2><input type="search" id="wlib-q" placeholder="Chercher (faction, unité, tag, tournoi…)" value="${esc(WHP.lq || "")}">
+    <div id="wlib-res">${wLibRows(xs)}</div>`;
+}
+const wLibRows = (xs) => xs.map((x) => `<div class="card" data-wlib="${esc(x.id)}" style="--fh:${wHue(x.faction)}"><div class="row" style="border:none;padding:0">${wLogoBadge(x.faction)}
+    <div class="grow"><div><b>${esc(x.name)}</b></div><div class="muted small">${esc(x.faction || "?")}${x.detachment ? " · " + esc(x.detachment) : ""}${x.event ? " · 🏆 " + esc(x.event) : ""}${x.record ? " · " + esc(x.record) : ""}</div></div><b>${x.points || 0}</b></div>
+    ${(x.tags || []).length ? `<div class="small" style="color:var(--accent)">${x.tags.map((t) => "#" + esc(t)).join(" ")}</div>` : ""}</div>`).join("") || '<div class="muted small">Rien ne correspond.</div>';
+function sheetWLib(id) {
+  const x = E.get("wh:lib:" + id); if (!x) return;
+  sheet(`<h2>📚 ${esc(x.name)}</h2><div class="muted small">${esc(x.faction || "?")}${x.detachment ? " · " + esc(x.detachment) : ""} · ${x.points || 0} pts${x.event ? ` · 🏆 ${esc(x.event)}` : ""}${x.record ? ` · ${esc(x.record)}` : ""}${x.player ? ` · 👤 ${esc(x.player)}` : ""}</div>
+    ${(x.units || []).length ? `<div class="card">${x.units.map((u) => `<div class="row" style="padding:6px 0;min-height:0"><div class="grow"><div>${esc(u.name)}</div></div><b>${u.pts}</b></div>`).join("")}</div>` : ""}
+    ${x.notes ? `<div class="card small">${esc(x.notes)}</div>` : ""}
+    ${x.text ? `<details class="card"><summary>Le texte complet</summary><pre class="wlib-txt">${esc(x.text)}</pre></details>` : ""}
+    <div class="btns">${x.text ? `<button class="btn" data-wact="lib-copy" data-id="${esc(x.id)}">📋 Copier</button>` : ""}${x.source ? `<a class="btn" href="${esc(x.source)}" target="_blank" rel="noopener">↗ Source</a>` : ""}<button class="btn" data-act="close">Fermer</button></div>`);
 }
 function viewWList(L) {
   const refs = wRefIn(L.faction), ref = (u) => refs.get(u.unit_id) || refs.get(wKey(u.name)), coll = E.list("wh:coll:"), checks = wChecks(L, refs), t = wTotal(L);
@@ -96,7 +124,7 @@ function viewWList(L) {
   const body = tops.map((u) => { const ls = L.units.filter((x) => x.attach === u.uid);
     return ls.length ? `<div class="wgroup"><div class="small wgroup-h">🔗 Unité menée · ${ls.reduce((a, x) => a + x.cost + (x.enh_cost || 0), u.cost + (u.enh_cost || 0))} pts</div>${row(u)}${ls.map((x) => row(x, true)).join("")}</div>` : row(u); }).join("");
   return `<button class="btn wback" data-wact="lists">← Listes</button>
-    <div class="card whero" style="--fh:${wHue(L.faction)}">${art ? `<div class="wl-art big" data-eimg="${esc(art)}"></div>` : ""}<div class="row" style="border:none;padding:0">${wBadge(L.faction)}<div class="grow"><div><b>${esc(L.name)}</b></div>
+    <div class="card whero" style="--fh:${wHue(L.faction)}">${art ? `<div class="wl-art big" data-eimg="${esc(art)}"></div>` : ""}<div class="row" style="border:none;padding:0">${wLogoBadge(L.faction, "big")}<div class="grow"><div><b>${esc(L.name)}</b></div>
       <div class="muted small">${esc(L.faction)}${L.detachment ? " · " + esc(L.detachment) : ""}</div></div><button class="btn wpic-btn" data-wpicker="list" data-key="${esc(L.id)}" title="Une image pour cette liste">🖼</button><button class="btn" data-wact="list-edit">✏</button></div>
       <div class="wtot ${t > L.target ? "over" : ""}"><b>${t}</b> / ${L.target} pts · ${t > L.target ? `⚠ ${t - L.target} de trop` : `reste ${L.target - t}`}</div><div class="bar"><span style="width:${Math.min(100, (100 * t) / (L.target || 1))}%"></span></div></div>
     ${L.units.length ? `<div class="card wchecks ${checks.some((c) => c[0] === "ko") ? "ko" : checks.length ? "mid" : "ok"}">${checks.length ? checks.map(([k, x]) => `<div class="small ${k}">${k === "ko" ? "✗" : "!"} ${esc(x)}</div>`).join("") : '<div class="small">✅ La liste respecte les règles de base.</div>'}</div>` : ""}
@@ -143,8 +171,8 @@ function wExport(L) {
 /* ------------------------------------------------------------ 🎲 la partie en cours */
 function viewWLive() {
   const lv = E.get("wh:live"), games = E.list("wh:game:").sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-  const recent = games.length ? `<h2>📓 Dernières parties</h2><div class="card">${games.slice(0, 6).map((g) => `<div class="row"><span class="res ${g.result === "V" ? "w" : g.result === "D" ? "l" : ""}">${g.result}</span><div class="grow"><div><b>${esc(g.faction || "?")}</b> <span class="muted small">${esc(g.opponent || "")}</span></div><div class="muted small">${esc(g.mission || "")} · ${g.points} pts · ${esc(g.date)}</div></div><b>${g.me}-${g.opp}</b></div>`).join("")}</div>
-    <div class="muted small" style="text-align:center">${games.filter((g) => g.result === "V").length} V · ${games.filter((g) => g.result === "D").length} D · ${games.filter((g) => g.result === "N").length} N</div>` : "";
+  const recent = games.length ? `<h2>📓 Dernières parties</h2><div class="card">${games.slice(0, 8).map((g) => `<div class="row" data-wgame="${esc(g.id)}"><span class="res ${g.result === "V" ? "w" : g.result === "D" ? "l" : ""}">${g.result}</span><div class="grow"><div><b>${esc(g.faction || "?")}</b> <span class="muted small">${esc(g.opponent || "")}</span></div><div class="muted small">${esc(g.mission || "")} · ${g.points} pts · ${esc(g.date)}</div></div><b>${g.me}-${g.opp}</b></div>`).join("")}</div>
+    <div class="muted small" style="text-align:center">${games.filter((g) => g.result === "V").length} V · ${games.filter((g) => g.result === "D").length} D · ${games.filter((g) => g.result === "N").length} N</div>${wStatsCard(games)}` : "";
   if (!lv) {
     const lists = E.list("wh:list:");
     return `<h2>🎲 Nouvelle partie</h2><div class="card"><label>Adversaire</label><input type="text" id="wv-o" placeholder="Son pseudo"><label>Sa faction</label><input type="text" id="wv-f" list="wv-fl" placeholder="Orks…"><datalist id="wv-fl">${wFacs().map((f) => `<option value="${esc(f)}">`).join("")}</datalist>
@@ -157,8 +185,52 @@ function viewWLive() {
   return `<div class="card wscore"><div><div class="muted small">Moi</div><b class="w">${me}</b></div><div class="muted">contre</div><div><div class="muted small">${esc(lv.opponent || "Adversaire")}${lv.faction ? " · " + esc(lv.faction) : ""}</div><b class="l">${op}</b></div></div>
     <div class="chips">${[1, 2, 3, 4, 5].map((n) => `<button class="chip-b ${n === lv.turn ? "on" : ""}" data-wturn="${n}">Tour ${n}${lv.rounds[n - 1] ? ` · ${lv.rounds[n - 1].me}-${lv.rounds[n - 1].opp}` : ""}</button>`).join("")}</div>
     <div class="card"><h3>Tour ${lv.turn}</h3>${step("me", "🎯 Mes points")}${step("opp", "🎯 Ses points")}${step("cp_me", "⚡ Mes PC")}${step("cp_opp", "⚡ Ses PC")}</div>
+    ${wEvBlock(lv.events, true, lv.turn)}
+    <div class="card"><h3>📷 Photos</h3><div class="wphotos">${(lv.photos || []).map((p) => `<span class="wph" data-eimg="${esc(p)}"></span>`).join("")}<label class="wph add">＋<input type="file" id="wl-file" accept="image/*" multiple hidden></label></div></div>
+    <div class="card"><label>Qui commence</label><div class="chips">${[["me", "Moi"], ["opp", "Lui"]].map(([k, n]) => `<button class="chip-b ${lv.first === k ? "on" : ""}" data-wfirst="${k}">${n}</button>`).join("")}</div>
+      <label>Déploiement</label><input type="text" id="wv-dep" value="${esc(lv.deployment || "")}"><label>Mes secondaires</label><input type="text" id="wv-sm" value="${esc(lv.secs_me || "")}"><label>Les siennes</label><input type="text" id="wv-so" value="${esc(lv.secs_opp || "")}"></div>
     <div class="card"><label>Notes</label><textarea id="wv-no" rows="2">${esc(lv.notes || "")}</textarea><div class="muted small">${esc(lv.mission || "")} · ${lv.points} pts${lv.list_id && E.get("wh:list:" + lv.list_id) ? " · " + esc(E.get("wh:list:" + lv.list_id).name) : ""}</div></div>
     <div class="btns"><button class="btn danger" data-wact="live-cancel">Abandonner</button><button class="btn accent" data-wact="live-end">🏁 Terminer</button></div>${recent}`;
+}
+
+/* ------------------------------------------------------------ 📊 (v197) le bilan de tes parties (le détail : Hub, ⚔ → 📊 Stats) */
+function wStatsCard(games) {
+  if (games.length < 2) return "";
+  const pc = (a, b) => (b ? Math.round((100 * a) / b) : 0), V = games.filter((g) => g.result === "V").length;
+  const asc = games.slice().sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  let best = 0, run = 0; for (const g of asc) { run = g.result === "V" ? run + 1 : 0; best = Math.max(best, run); }
+  const lastR = asc[asc.length - 1].result; let cur = 0; for (let i = asc.length - 1; i >= 0 && asc[i].result === lastR; i--) cur++;
+  const diff = Math.round(games.reduce((a, g) => a + (g.me || 0) - (g.opp || 0), 0) / games.length);
+  const by = new Map(); for (const g of games) { const k = g.faction || "?"; const x = by.get(k) || { k, n: 0, v: 0 }; x.n++; if (g.result === "V") x.v++; by.set(k, x); }
+  const first = (k) => { const xs = games.filter((g) => g.first === k); return xs.length ? `${pc(xs.filter((g) => g.result === "V").length, xs.length)} %` : "—"; };
+  return `<div class="card wstats"><h3>📊 Bilan</h3><div class="kpis"><div class="kpi"><b>${pc(V, games.length)} %</b><span>gagnées</span></div><div class="kpi"><b>${diff > 0 ? "+" : ""}${diff}</b><span>écart</span></div><div class="kpi"><b>${cur} ${lastR}</b><span>série</span></div></div><div class="muted small">Record : ${best} victoire(s) d'affilée.</div>
+    <div class="small">🎲 Je commence : <b>${first("me")}</b> · il commence : <b>${first("opp")}</b></div>
+    ${[...by.values()].sort((a, b) => b.n - a.n).slice(0, 4).map((x) => `<div class="row" style="padding:4px 0;min-height:0"><div class="grow"><div>⚔ ${esc(x.k)}</div></div><span class="muted small">${x.v}/${x.n} V</span></div>`).join("")}</div>`;
+}
+
+/* ------------------------------------------------------------ 📝 (v196) le rapport de bataille */
+const wRound = (r) => (r ? `Tour ${r}` : "Avant");
+function wEvBlock(events, live, turn) {
+  const ev = (events || []).slice().sort((a, b) => a.r - b.r || a.ts - b.ts);
+  return `<div class="card"><h3>⚔ Le fil de la partie</h3>${ev.map((e) => `<div class="wev ${e.side}"><span class="muted small">${wRound(e.r)}</span> <b>${{ me: "Moi", opp: "Lui", "": "" }[e.side]}</b> ${esc(e.text)} <button class="wev-x" data-wevrm="${e.ts}" aria-label="Retirer">✕</button></div>`).join("") || '<div class="muted small">Rien encore.</div>'}
+    <div class="wev-add">${live ? "" : `<select id="wev-r">${[0, 1, 2, 3, 4, 5].map((r) => `<option value="${r}" ${r === (turn || 1) ? "selected" : ""}>${wRound(r)}</option>`).join("")}</select>`}<select id="wev-s"><option value="me">Moi</option><option value="opp">Lui</option><option value="">—</option></select>
+      <input type="text" id="wev-t" maxlength="300" placeholder="${live ? `Tour ${turn} : ` : ""}ce qui s'est passé…"><button class="btn accent" data-wact="${live ? "lv-ev" : "g-ev"}">＋</button></div></div>`;
+}
+function sheetWGame(id) {
+  const g = E.get("wh:game:" + id); if (!g) return;
+  WHP.game = id;
+  const L = g.list_id && E.get("wh:list:" + g.list_id), res = { V: ["Victoire", "w"], D: ["Défaite", "l"], N: ["Nul", ""] }[g.result] || ["?", ""];
+  const rounds = g.rounds || [];
+  sheet(`<div class="card whero wrep"><div class="row" style="border:none;padding:0">${wLogoBadge(L?.faction || "")}<div class="grow"><div class="muted small">${esc(g.date)} · ${g.points} pts${g.first ? ` · 🎲 ${g.first === "me" ? "je commence" : "il commence"}` : ""}</div>
+      <b>${esc(L?.name || "Ma liste")}</b> <span class="muted">contre</span> <b>${esc(g.faction || "?")}</b><div class="muted small">${esc(g.opponent || "")}</div></div></div>
+      <div class="wrep-sc"><span class="res ${res[1]}">${g.result}</span><b>${g.me} – ${g.opp}</b><span class="muted small">${res[0]}</span></div></div>
+    <div class="card small">🎯 ${esc(g.mission || "—")} · 🗺 ${esc(g.deployment || "—")}${g.mvp ? ` · ⭐ ${esc(g.mvp)}` : ""}${g.pri_me != null || g.sec_me != null ? `<div>Primaire + sec. : <b>${g.pri_me ?? "?"} + ${g.sec_me ?? "?"}</b> contre <b>${g.pri_opp ?? "?"} + ${g.sec_opp ?? "?"}</b></div>` : ""}${g.secs_me || g.secs_opp ? `<div>Secondaires : ${esc(g.secs_me || "—")} / ${esc(g.secs_opp || "—")}</div>` : ""}</div>
+    ${rounds.length ? `<div class="card"><h3>Tour par tour</h3>${rounds.map((r, i) => `<div class="row" style="padding:4px 0"><span class="grow">Tour ${i + 1}</span><b>${r.me || 0}</b>&nbsp;–&nbsp;<b>${r.opp || 0}</b><span class="muted small">&nbsp;· PC ${r.cp_me || 0}/${r.cp_opp || 0}</span></div>`).join("")}</div>` : ""}
+    ${wEvBlock(g.events, false, Math.max(1, Math.min(5, rounds.length)))}
+    <div class="card"><h3>📷 Photos</h3><div class="wphotos">${(g.photos || []).map((p) => `<span class="wph" data-eimg="${esc(p)}"></span>`).join("")}<label class="wph add">＋<input type="file" id="wg-file" accept="image/*" multiple hidden></label></div></div>
+    ${g.notes ? `<div class="card"><h3>📖 Le récit</h3><div class="small">${esc(g.notes).replace(/\n/g, "<br>")}</div></div>` : ""}
+    <p class="muted small">Le reste du rapport (score, mission, récit) se modifie dans le Hub (⚔ → 📓 Parties).</p>
+    <div class="btns"><button class="btn" data-act="close">Fermer</button></div>`);
 }
 
 /* ------------------------------------------------------------ 📖 les fiches */
@@ -194,18 +266,23 @@ function viewWColl() {
   const fig = (x) => WHS.reduce((a, [k]) => a + (x.counts?.[k] || 0), 0), st = (l) => { const t = (k) => l.reduce((a, x) => a + (x.counts?.[k] || 0), 0), all = WHS.reduce((a, [k]) => a + t(k), 0);
     return { all, painted: t("peint") + t("socle"), built: all - t("grappe"), by: Object.fromEntries(WHS.map(([k]) => [k, t(k)])) }; };
   const pc = (n, t) => t ? Math.round((100 * n) / t) : 0;
-  const armies = [...groups].map(([g, l]) => ({ g, l, fac: l.find((x) => x.faction)?.faction || g, s: st(l) })).sort((a, b) => b.s.all - a.s.all || a.g.localeCompare(b.g));
+  const armies0 = [...groups].map(([g, l]) => { const fac = l.find((x) => x.faction)?.faction || g; return { g, l, fac, s: st(l), game: wGameOf(g, fac) }; }).sort((a, b) => b.s.all - a.s.all || a.g.localeCompare(b.g));
+  const used = Object.keys(WGAMES).filter((id) => armies0.some((a) => a.game === id));     // (🎲 v194 : un filtre par jeu)
+  if (WHP.cg && !used.includes(WHP.cg)) WHP.cg = "";
+  const armies = armies0.filter((a) => !WHP.cg || a.game === WHP.cg), all1 = armies.flatMap((a) => a.l);
   // (v192) 📦 une armée à la fois : les puces, puis son bandeau (ton image, ton logo)
   if (WHP.coll == null) WHP.coll = localStorage.getItem("sigo.wh.army") || "";
   const A = armies.find((a) => a.g === WHP.coll); if (!A) WHP.coll = "";
-  const items = A ? A.l : all0, S = st(items);
+  const items = A ? A.l : all1, S = st(items);
   const logo = (a, size) => { const l = wArt("logo:" + wKey(a.g)); return l ? `<span class="wlogo ${size}" data-eimg="${esc(l)}" style="--fh:${wHue(a.fac)}"></span>` : `<span class="wfb ${size}" style="--fh:${wHue(a.fac)}">${esc(initials(a.fac || "?"))}</span>`; };
-  const chips = armies.length > 1 ? `<div class="chips warmies"><button class="chip-b ${A ? "" : "on"}" data-warmy="">Toutes <small>${st(all0).all}</small></button>${armies.map((a) => `<button class="chip-b ${a === A ? "on" : ""}" data-warmy="${esc(a.g)}">${logo(a, "xs")}${esc(a.g)} <small>${pc(a.s.painted, a.s.all)} %</small></button>`).join("")}</div>` : "";
+  const gchips = used.length > 1 ? `<div class="chips wgames"><button class="chip-b ${WHP.cg ? "" : "on"}" data-wcg="">🎲 Tous</button>${used.map((id) => `<button class="chip-b ${WHP.cg === id ? "on" : ""}" data-wcg="${id}">${esc(WGAMES[id])}</button>`).join("")}</div>` : "";
+  const chips = gchips + (armies.length > 1 ? `<div class="chips warmies"><button class="chip-b ${A ? "" : "on"}" data-warmy="">Toutes <small>${st(all1).all}</small></button>${armies.map((a) => `<button class="chip-b ${a === A ? "on" : ""}" data-warmy="${esc(a.g)}">${logo(a, "xs")}${esc(a.g)} <small>${pc(a.s.painted, a.s.all)} %</small></button>`).join("")}</div>` : "");
   const art = A && (wArt("army:" + wKey(A.g)) || wArt("faction:" + wKey(A.fac)));
   const band = A ? `<div class="card whero waband">${art ? `<div class="wl-art" data-eimg="${esc(art)}"></div>` : ""}<div class="row">${logo(A, "big")}<div class="grow"><div class="muted small">${A.fac !== A.g ? esc(A.fac) : "Armée"}</div><b class="wab-n">${esc(A.g)}</b>
       <div class="muted small">${A.l.length} unité(s) · ${S.all} fig.</div></div></div><div class="wstack">${WHS.map(([k]) => S.by[k] ? `<span class="wst-${k}" style="flex:${S.by[k]}"></span>` : "").join("")}</div></div>` : "";
   const list = (l) => `<div class="card">${l.sort((a, b) => a.name.localeCompare(b.name)).map((x) => { const n = fig(x);
-      return `<div class="row" data-wcoll="${esc(x.id)}">${wThumb(x.name, x.faction, x.unit_id)}<div class="grow"><div><b>${esc(x.name)}</b>${x.recipe ? " 🎨" : ""}${x.photos?.length ? ` 📷${x.photos.length}` : ""}</div>
+      const ph = x.photos?.[0];
+      return `<div class="row" data-wcoll="${esc(x.id)}">${ph ? `<span class="wth" style="--fh:${wHue(x.faction)}" data-eimg="${esc(ph)}">${esc(initials(x.name))}</span>` : wThumb(x.name, x.faction, x.unit_id)}<div class="grow"><div><b>${esc(x.name)}</b>${x.recipe ? " 🎨" : ""}${x.photos?.length ? ` 📷${x.photos.length}` : ""}</div>
         <div class="wstack">${WHS.map(([k]) => x.counts?.[k] ? `<span class="wst-${k}" style="flex:${x.counts[k]}"></span>` : "").join("")}</div></div><b>${n}</b></div>`; }).join("")}</div>`;
   return `${chips}${band}<div class="kpis"><div class="kpi"><b>${S.all}</b><span>figurines</span></div><div class="kpi"><b>${pc(S.built, S.all)} %</b><span>montées</span></div><div class="kpi"><b>${pc(S.painted, S.all)} %</b><span>peintes</span></div></div>
     ${A ? "" : `<div class="card small">🎨 Ce mois-ci : <b>${month}</b> peinte(s)${paint.goal ? ` / objectif ${paint.goal}` : ""}${paint.goal ? `<div class="bar"><span style="width:${Math.min(100, (100 * month) / paint.goal)}%"></span></div>` : ""}</div>`}
@@ -250,24 +327,48 @@ function wPickDone(name) {
 
 TABS.wlists = viewWLists; TABS.wlive = viewWLive; TABS.wsheets = viewWSheets; TABS.wcoll = viewWColl; TABS.wnews = viewWNews;
 /* (📰 v183) les actus 40k de Goonhammer, lues par le Hub (instantané chiffré) : ⚖ points, ⚔ tes factions */
+const WGAMES = { "40k": "40k", aos: "AoS", mesbg: "Terre du Milieu", kt: "Kill Team", hh: "Horus Heresy", tow: "Old World", necro: "Necromunda", bb: "Blood Bowl", tc: "Trench Crusade", sc: "StarCraft" };     // (🎲 v194)
+const WGUESS = [["sc", /\b(protoss|terran|zerg)s?\b|starcraft/i], ["mesbg", /easterling|gondor|rohan|mordor|isengard|moria|angmar|harad|rivendell|lothl[oó]rien|minas|uruk|hobbit|middle[- ]earth|mesbg|erebor|khand|numenor|arnor|dunland|mirkwood/i],
+  ["tc", /trench|new antioch|heretic legion|iron sultanate|great hunger|court of the seven|black grail/i], ["aos", /stormcast|skaven|nighthaunt|seraphon|sylvaneth|lumineth|kharadron|idoneth|ossiarch|soulblight|gloomspite|ironjawz|kruleboyz|age of sigmar/i],
+  ["bb", /blood ?bowl/i], ["necro", /necromunda/i], ["kt", /kill ?team/i], ["hh", /horus heresy|\b30k\b/i], ["tow", /old world|bretonnia|tomb kings/i]];
+/** le jeu d'une armée : ton choix dans le Hub, sinon deviné comme dans le Hub */
+const wGameOf = (g, fac) => (E.get("wh:cfg") || {}).army_games?.[g] || (WGUESS.find(([, r]) => r.test(`${g} ${fac || ""}`)) || ["40k"])[0];
+const WSRC = { goonhammer: "Goonhammer", bols: "Bell of Lost Souls", wargamer: "Wargamer", top: "Tale of Painters", faeit: "Faeit 212" };     // (📡 v195)
 function viewWNews() {
   const xs = D.whNews || [];
-  if (!xs.length) return `<h2>📰 Actus 40k</h2><div class="empty">Pas encore d'article : le Hub lit Goonhammer toutes les 3 h, puis les envoie ici à la synchro.</div>`;
+  if (!xs.length) return `<h2>📰 Actus</h2><div class="empty">Pas encore d'article : le Hub lit Goonhammer toutes les 3 h, puis les envoie ici à la synchro.</div>`;
   const ago = (ts) => { const s = Date.now() / 1000 - ts; return s < 3600 ? `il y a ${Math.max(1, Math.round(s / 60))} min` : s < 86400 ? `il y a ${Math.round(s / 3600)} h` : `il y a ${Math.round(s / 86400)} j`; };
-  return `<h2>📰 Actus 40k</h2>${xs.map((a) => `<a class="card wn-a ${a.points ? "pts" : ""} ${a.factions?.length ? "mine" : ""}" href="${esc(a.url)}" target="_blank" rel="noopener">
+  const gs = [...new Set(xs.flatMap((a) => a.games || ["40k"]))];
+  if (WHP.ng && !gs.includes(WHP.ng)) WHP.ng = "";
+  const list = xs.filter((a) => !WHP.ng || (a.games || ["40k"]).includes(WHP.ng));
+  return `<h2>📰 Actus</h2>${gs.length > 1 ? `<div class="chips wngames"><button class="chip-b ${WHP.ng ? "" : "on"}" data-wng="">Tous</button>${gs.map((g) => `<button class="chip-b ${WHP.ng === g ? "on" : ""}" data-wng="${g}">${esc(WGAMES[g] || g)}</button>`).join("")}</div>` : ""}
+    ${list.map((a) => `<a class="card wn-a ${a.points ? "pts" : ""} ${a.factions?.length ? "mine" : ""}" href="${esc(a.url)}" target="_blank" rel="noopener">
       ${a.img ? `<div class="wn-img" style="background-image:url('${esc(a.img)}')"></div>` : ""}
-      <div>${a.points ? '<span class="chip warn">⚖ Points</span> ' : ""}${(a.factions || []).map((f) => `<span class="chip ok">⚔ ${esc(f)}</span> `).join("")}<b>${esc(a.title)}</b></div>
-      <div class="muted small">${esc(a.desc || "")}</div><div class="muted small">${a.at ? esc(ago(a.at)) : ""}</div></a>`).join("")}
-    <p class="muted small">Source : Goonhammer (en anglais). Alertes réglées dans le Hub (⚔ → 📰 Actus).</p>`;
+      <div>${gs.length > 1 ? (a.games || ["40k"]).map((g) => `<span class="chip">${esc(WGAMES[g] || g)}</span> `).join("") : ""}${a.points ? '<span class="chip warn">⚖ Points</span> ' : ""}${(a.factions || []).map((f) => `<span class="chip ok">⚔ ${esc(f)}</span> `).join("")}<b>${esc(a.title)}</b></div>
+      <div class="muted small">${esc(a.desc || "")}</div><div class="muted small">${a.at ? esc(ago(a.at)) : ""}${a.src ? " · " + esc(WSRC[a.src] || a.src) : ""}</div></a>`).join("")}
+    <p class="muted small">Sources en anglais. Jeux suivis, sites et alertes réglés dans le Hub (⚔ → 📰 Actus).</p>`;
 }
 
 /* ------------------------------------------------------------ les gestes */
 document.addEventListener("input", (e) => {
   if (e.target.id === "ws-q") { WHP.q = e.target.value; const r = $("#ws-list"); if (r) { const pos = e.target.selectionStart; render(); const i = $("#ws-q"); i.focus(); i.setSelectionRange(pos, pos); } }
+  if (e.target.id === "wlib-q") { WHP.lq = e.target.value; const q = WHP.lq.toLowerCase().trim(), r = $("#wlib-res");
+    if (r) r.innerHTML = wLibRows(E.list("wh:lib:").filter((x) => !q || [x.name, x.faction, x.detachment, x.event, x.player, ...(x.tags || []), ...(x.units || []).map((u) => u.name)].join(" ").toLowerCase().includes(q))); }
   if (e.target.id === "wa-q") { const L = wCurList(); if (L) $("#wa-res").innerHTML = wAddRows(wUnits(L.faction), e.target.value); }
 });
 document.addEventListener("change", async (e) => {
   const t = e.target;
+  if ((t.id === "wl-file" || t.id === "wg-file") && t.files?.length) {     // (📝 v196 : les photos de la partie)
+    if (!D.cfg.pass) return toast("Règle d'abord la synchro (⚙) : la photo est chiffrée avec ton mot de passe.", true);
+    toast("📷 Photo…");
+    try {
+      const names = []; for (const f of t.files) names.push(await espAddPhoto(f));
+      if (t.id === "wl-file") { const lv = E.get("wh:live"); if (lv) E.set("wh:live", { ...lv, photos: [...(lv.photos || []), ...names].slice(-40) }); render(); }
+      else { const g = E.get("wh:game:" + WHP.game); if (g) { E.set("wh:game:" + g.id, { ...g, photos: [...(g.photos || []), ...names].slice(-40) }); sheetWGame(g.id); } }
+      toast("📷 Ajoutée.");
+    } catch (err) { toast("Photo illisible : " + err.message, true); }
+    return;
+  }
   if ((t.id === "wc-file" || t.id === "wp-file") && t.files?.length) {
     if (!D.cfg.pass) return toast("Règle d'abord la synchro (⚙) : la photo est chiffrée avec ton mot de passe.", true);
     toast("📷 Photo…");
@@ -283,6 +384,8 @@ document.addEventListener("change", async (e) => {
   }
   if (e.target.id === "wu-v") { const o = e.target.selectedOptions[0]; $("#wu-c").value = o.dataset.cost; if (o.dataset.models) $("#wu-m").value = o.dataset.models; }
   if (e.target.id === "wv-no") { const lv = E.get("wh:live"); if (lv) E.set("wh:live", { ...lv, notes: e.target.value }); }
+  const lk = { "wv-dep": "deployment", "wv-sm": "secs_me", "wv-so": "secs_opp" }[e.target.id];
+  if (lk) { const lv = E.get("wh:live"); if (lv) E.set("wh:live", { ...lv, [lk]: e.target.value.slice(0, lk === "deployment" ? 80 : 200) }); }
 });
 document.addEventListener("click", (e) => {
   const t = e.target;
@@ -290,6 +393,8 @@ document.addEventListener("click", (e) => {
   const ws = t.closest("[data-wsheet]"); if (ws) return sheetWSheet(ws.dataset.fac, ws.dataset.wsheet);
   const wf = t.closest("[data-wfac]"); if (wf) { WHP.fac = wf.dataset.wfac; return render(); }
   const wc = t.closest("[data-wcoll]"); if (wc) return sheetWColl(wc.dataset.wcoll);
+  const wcg = t.closest("[data-wcg]"); if (wcg) { WHP.cg = wcg.dataset.wcg; WHP.coll = ""; try { localStorage.setItem("sigo.wh.army", ""); } catch (_) {} return render(); }
+  const wng = t.closest("[data-wng]"); if (wng) { WHP.ng = wng.dataset.wng; return render(); }
   const wa0 = t.closest("[data-warmy]"); if (wa0) { WHP.coll = wa0.dataset.warmy; try { localStorage.setItem("sigo.wh.army", WHP.coll); } catch (_) {} window.scrollTo(0, 0); return render(); }
   const wu = t.closest("[data-wunit]"); if (wu) { const L = wCurList(); if (L) sheetWUnit(L, wu.dataset.wunit); return; }
   const wa = t.closest("[data-wadd]");
@@ -302,6 +407,13 @@ document.addEventListener("click", (e) => {
   const rm = t.closest("[data-wphrm]");
   if (rm) { e.stopPropagation(); if (!confirm("Retirer cette photo (aussi sur tes PC) ?")) return; const x = E.get("wh:coll:" + rm.dataset.id); x.photos = (x.photos || []).filter((p) => p !== rm.dataset.wphrm); E.set("wh:coll:" + x.id, x); E.set("file:warhammer/photos/" + rm.dataset.wphrm, null); return sheetWColl(x.id); }
   const cs = t.closest("[data-wcs]"); if (cs) { const b = $(`[data-wcv="${cs.dataset.wcs}"]`); b.textContent = Math.max(0, Math.min(999, +b.textContent + +cs.dataset.d)); return; }
+  const wg = t.closest("[data-wgame]"); if (wg) return sheetWGame(wg.dataset.wgame);
+  const wlb = t.closest("[data-wlib]"); if (wlb) return sheetWLib(wlb.dataset.wlib);
+  const wfi = t.closest("[data-wfirst]"); if (wfi) { const lv = E.get("wh:live"); if (lv) { E.set("wh:live", { ...lv, first: lv.first === wfi.dataset.wfirst ? "" : wfi.dataset.wfirst }); render(); } return; }
+  const wr = t.closest("[data-wevrm]"); if (wr) { const ts = wr.dataset.wevrm;
+    if (t.closest("#sheet")) { const g = E.get("wh:game:" + WHP.game); if (g) { E.set("wh:game:" + g.id, { ...g, events: (g.events || []).filter((x) => String(x.ts) !== ts) }); sheetWGame(g.id); } }
+    else { const lv = E.get("wh:live"); if (lv) { E.set("wh:live", { ...lv, events: (lv.events || []).filter((x) => String(x.ts) !== ts) }); render(); } }
+    return; }
   const tn = t.closest("[data-wturn]"); if (tn) { const lv = E.get("wh:live"), n = +tn.dataset.wturn, rounds = [...lv.rounds]; while (rounds.length < n) rounds.push({ me: 0, opp: 0, cp_me: 0, cp_opp: 0 }); E.set("wh:live", { ...lv, turn: n, rounds }); return render(); }
   const lvb = t.closest("[data-wlv]");
   if (lvb) { const lv = E.get("wh:live"), rounds = lv.rounds.map((r) => ({ ...r })), r = rounds[lv.turn - 1]; r[lvb.dataset.wlv] = Math.max(0, Math.min(99, r[lvb.dataset.wlv] + +lvb.dataset.d)); E.set("wh:live", { ...lv, rounds }); navigator.vibrate?.(15); return render(); }
@@ -337,12 +449,20 @@ document.addEventListener("click", (e) => {
       list_id: $("#wv-l").value, rounds: [{ me: 0, opp: 0, cp_me: 0, cp_opp: 0 }], turn: 1, started: new Date().toISOString().slice(0, 10), notes: "" });
     return render();
   }
+  if (a === "lib-copy") { const x = E.get("wh:lib:" + el.dataset.id); navigator.clipboard?.writeText(x?.text || "").then(() => toast("📋 Copié."), () => toast("Copie impossible.", true)); return; }
+  if (a === "lv-ev" || a === "g-ev") {                       // (📝 v196 : un évènement)
+    const text = $("#wev-t").value.trim(); if (!text) return $("#wev-t").focus();
+    if (a === "lv-ev") { const lv = E.get("wh:live"); if (!lv) return; E.set("wh:live", { ...lv, events: [...(lv.events || []), { r: lv.turn, side: $("#wev-s").value, text, ts: Date.now() }] }); return render(); }
+    const g = E.get("wh:game:" + WHP.game); if (!g) return;
+    E.set("wh:game:" + g.id, { ...g, events: [...(g.events || []), { r: +$("#wev-r").value, side: $("#wev-s").value, text, ts: Date.now() }] }); return sheetWGame(g.id);
+  }
   if (a === "live-cancel") { if (confirm("Abandonner la partie en cours (sans l'enregistrer) ?")) { E.set("wh:live", null); render(); } return; }
   if (a === "live-end") {
     const lv = E.get("wh:live"), me = lv.rounds.reduce((s, r) => s + r.me, 0), op = lv.rounds.reduce((s, r) => s + r.opp, 0), res = me > op ? "V" : op > me ? "D" : "N";
     if (!confirm(`Terminer : ${me}-${op} (${{ V: "victoire", D: "défaite", N: "nul" }[res]}) ?`)) return;
     const id = wid("g");
-    E.set("wh:game:" + id, { id, date: lv.started, opponent: lv.opponent, faction: lv.faction, mission: lv.mission, points: lv.points, list_id: lv.list_id, result: res, me, opp: op, mvp: "", notes: lv.notes || "", rounds: lv.rounds });
+    E.set("wh:game:" + id, { id, date: lv.started, opponent: lv.opponent, faction: lv.faction, mission: lv.mission, points: lv.points, list_id: lv.list_id, result: res, me, opp: op, mvp: "", notes: lv.notes || "", rounds: lv.rounds,
+      ...Object.fromEntries(["first", "deployment", "secs_me", "secs_opp", "events", "photos"].filter((k) => lv[k] && (!Array.isArray(lv[k]) || lv[k].length)).map((k) => [k, lv[k]])) });
     E.set("wh:live", null); toast(`🏁 Partie enregistrée : ${me}-${op}`); return render();
   }
   if (a === "coll-save") {
