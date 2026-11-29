@@ -7,7 +7,7 @@
    ===================================================================== */
 
 const WHS = [["grappe", "Sur grappe"], ["monte", "Monté"], ["sous_couche", "Sous-couche"], ["peint", "Peint"], ["socle", "Soclé"]];
-const WHP = { list: "", fac: "", q: "", coll: "" };
+const WHP = { list: "", fac: "", q: "", coll: null };
 const WHU = { f: null };
 const wid = (p) => p + Date.now() + Math.random().toString(16).slice(2, 6);
 const wKey = (n) => String(n || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
@@ -189,15 +189,27 @@ function sheetWSheet(fac, id) {
 
 /* ------------------------------------------------------------ 📦 la collection */
 function viewWColl() {
-  const items = E.list("wh:coll:"), tot = (k) => items.reduce((a, x) => a + (x.counts?.[k] || 0), 0), all = WHS.reduce((a, [k]) => a + tot(k), 0);
-  const painted = tot("peint") + tot("socle"), built = all - tot("grappe"), pc = (n) => all ? Math.round((100 * n) / all) : 0;
-  const paint = E.get("wh:paint") || {}, mo = new Date().toISOString().slice(0, 7), month = paint.months?.[mo] || 0;
-  const groups = new Map(); for (const x of items) { const g = x.project || x.faction || "Sans faction"; groups.set(g, [...(groups.get(g) || []), x]); }
-  return `<div class="kpis"><div class="kpi"><b>${all}</b><span>figurines</span></div><div class="kpi"><b>${pc(built)} %</b><span>montées</span></div><div class="kpi"><b>${pc(painted)} %</b><span>peintes</span></div></div>
-    <div class="card small">🎨 Ce mois-ci : <b>${month}</b> peinte(s)${paint.goal ? ` / objectif ${paint.goal}` : ""}${paint.goal ? `<div class="bar"><span style="width:${Math.min(100, (100 * month) / paint.goal)}%"></span></div>` : ""}</div>
-    ${[...groups].map(([g, l]) => `<h3>${esc(g)} <span class="muted small">· ${l.length}</span></h3><div class="card">${l.sort((a, b) => a.name.localeCompare(b.name)).map((x) => { const n = WHS.reduce((a, [k]) => a + (x.counts?.[k] || 0), 0);
+  const all0 = E.list("wh:coll:"), paint = E.get("wh:paint") || {}, mo = new Date().toISOString().slice(0, 7), month = paint.months?.[mo] || 0;
+  const groups = new Map(); for (const x of all0) { const g = x.project || x.faction || "Sans faction"; groups.set(g, [...(groups.get(g) || []), x]); }
+  const fig = (x) => WHS.reduce((a, [k]) => a + (x.counts?.[k] || 0), 0), st = (l) => { const t = (k) => l.reduce((a, x) => a + (x.counts?.[k] || 0), 0), all = WHS.reduce((a, [k]) => a + t(k), 0);
+    return { all, painted: t("peint") + t("socle"), built: all - t("grappe"), by: Object.fromEntries(WHS.map(([k]) => [k, t(k)])) }; };
+  const pc = (n, t) => t ? Math.round((100 * n) / t) : 0;
+  const armies = [...groups].map(([g, l]) => ({ g, l, fac: l.find((x) => x.faction)?.faction || g, s: st(l) })).sort((a, b) => b.s.all - a.s.all || a.g.localeCompare(b.g));
+  // (v192) 📦 une armée à la fois : les puces, puis son bandeau (ton image, ton logo)
+  if (WHP.coll == null) WHP.coll = localStorage.getItem("sigo.wh.army") || "";
+  const A = armies.find((a) => a.g === WHP.coll); if (!A) WHP.coll = "";
+  const items = A ? A.l : all0, S = st(items);
+  const logo = (a, size) => { const l = wArt("logo:" + wKey(a.g)); return l ? `<span class="wlogo ${size}" data-eimg="${esc(l)}" style="--fh:${wHue(a.fac)}"></span>` : `<span class="wfb ${size}" style="--fh:${wHue(a.fac)}">${esc(initials(a.fac || "?"))}</span>`; };
+  const chips = armies.length > 1 ? `<div class="chips warmies"><button class="chip-b ${A ? "" : "on"}" data-warmy="">Toutes <small>${st(all0).all}</small></button>${armies.map((a) => `<button class="chip-b ${a === A ? "on" : ""}" data-warmy="${esc(a.g)}">${logo(a, "xs")}${esc(a.g)} <small>${pc(a.s.painted, a.s.all)} %</small></button>`).join("")}</div>` : "";
+  const art = A && (wArt("army:" + wKey(A.g)) || wArt("faction:" + wKey(A.fac)));
+  const band = A ? `<div class="card whero waband">${art ? `<div class="wl-art" data-eimg="${esc(art)}"></div>` : ""}<div class="row">${logo(A, "big")}<div class="grow"><div class="muted small">${A.fac !== A.g ? esc(A.fac) : "Armée"}</div><b class="wab-n">${esc(A.g)}</b>
+      <div class="muted small">${A.l.length} unité(s) · ${S.all} fig.</div></div></div><div class="wstack">${WHS.map(([k]) => S.by[k] ? `<span class="wst-${k}" style="flex:${S.by[k]}"></span>` : "").join("")}</div></div>` : "";
+  const list = (l) => `<div class="card">${l.sort((a, b) => a.name.localeCompare(b.name)).map((x) => { const n = fig(x);
       return `<div class="row" data-wcoll="${esc(x.id)}">${wThumb(x.name, x.faction, x.unit_id)}<div class="grow"><div><b>${esc(x.name)}</b>${x.recipe ? " 🎨" : ""}${x.photos?.length ? ` 📷${x.photos.length}` : ""}</div>
-        <div class="wstack">${WHS.map(([k]) => x.counts?.[k] ? `<span class="wst-${k}" style="flex:${x.counts[k]}"></span>` : "").join("")}</div></div><b>${n}</b></div>`; }).join("")}</div>`).join("") || '<div class="empty">Ta collection est vide (elle se remplit depuis le Hub, ou Pile of Potential).</div>'}`;
+        <div class="wstack">${WHS.map(([k]) => x.counts?.[k] ? `<span class="wst-${k}" style="flex:${x.counts[k]}"></span>` : "").join("")}</div></div><b>${n}</b></div>`; }).join("")}</div>`;
+  return `${chips}${band}<div class="kpis"><div class="kpi"><b>${S.all}</b><span>figurines</span></div><div class="kpi"><b>${pc(S.built, S.all)} %</b><span>montées</span></div><div class="kpi"><b>${pc(S.painted, S.all)} %</b><span>peintes</span></div></div>
+    ${A ? "" : `<div class="card small">🎨 Ce mois-ci : <b>${month}</b> peinte(s)${paint.goal ? ` / objectif ${paint.goal}` : ""}${paint.goal ? `<div class="bar"><span style="width:${Math.min(100, (100 * month) / paint.goal)}%"></span></div>` : ""}</div>`}
+    ${A ? list(A.l) : armies.map((a) => `<h3 class="wagh" data-warmy="${esc(a.g)}">${logo(a, "xs")}${esc(a.g)} <span class="muted small">· ${a.l.length}</span></h3>${list(a.l)}`).join("") || '<div class="empty">Ta collection est vide (elle se remplit depuis le Hub, ou Pile of Potential).</div>'}`;
 }
 function sheetWColl(id) {
   const x = E.get("wh:coll:" + id); if (!x) return;
@@ -278,6 +290,7 @@ document.addEventListener("click", (e) => {
   const ws = t.closest("[data-wsheet]"); if (ws) return sheetWSheet(ws.dataset.fac, ws.dataset.wsheet);
   const wf = t.closest("[data-wfac]"); if (wf) { WHP.fac = wf.dataset.wfac; return render(); }
   const wc = t.closest("[data-wcoll]"); if (wc) return sheetWColl(wc.dataset.wcoll);
+  const wa0 = t.closest("[data-warmy]"); if (wa0) { WHP.coll = wa0.dataset.warmy; try { localStorage.setItem("sigo.wh.army", WHP.coll); } catch (_) {} window.scrollTo(0, 0); return render(); }
   const wu = t.closest("[data-wunit]"); if (wu) { const L = wCurList(); if (L) sheetWUnit(L, wu.dataset.wunit); return; }
   const wa = t.closest("[data-wadd]");
   if (wa) { const L = wCurList(), r = wUnits(L.faction).find((x) => x.id === wa.dataset.wadd), v0 = r.points?.variants?.[0];
