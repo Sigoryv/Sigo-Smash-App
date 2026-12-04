@@ -697,9 +697,12 @@ function bkPinch() {
 const bkLab = (s) => String(s || "").replace(/^(Winners|Losers) /, "").replace("Round", "Tour").replace("Quarter-Final", "Quart").replace("Semi-Final", "Demie").replace("Final", "Finale");
 
 /* ------------------------------------------------------------ 🏟 mode tournoi : la run se met à jour seule, avec des alertes */
+/* (v201) la fin d'un tournoi : sa date de fin (start.gg, Shobu) + 6 h, sinon le lendemain du début. Avant, il restait « en cours » 3 jours. */
+const tourEnd = (u) => (((u.end || 0) > (u.start || 0) ? u.end : (u.start || 0) + 86400) * 1000) + 6 * 3600e3;
+const runDone = (u) => { const rs = u.events.filter(liveOk).map((ev) => (D.live || {})[ev.eid]); return rs.length > 0 && rs.every((r) => r && r.state === "COMPLETED"); };
 function liveTournaments() {
   const t = Date.now();
-  return ups().filter((u) => (u.start || 0) * 1000 <= t && (u.start || 0) * 1000 > t - 3 * 864e5 && u.events.some(liveOk));
+  return ups().filter((u) => (u.start || 0) * 1000 <= t && t < tourEnd(u) && u.events.some(liveOk) && !runDone(u));
 }
 const nextKey = (r) => (r?.sets || []).filter((x) => x.res === "next" || x.res === "live" || x.res === "called").map((x) => x.res + ":" + (x.pid || x.name)).join("|");
 /* 🔥 v57 : ce qui a changé depuis la dernière lecture, en une alerte : le set fini, puis la suite (appelé, lancé, prochain, éliminé) */
@@ -1220,7 +1223,7 @@ function liveHTML(r, st) {
    les adversaires probables avec leur scouting en une ligne, les stages à bannir, ta run. Elle se relit seule
    (avec le mode tournoi, chaque minute) et prépare le scouting des prochains adversaires. */
 const dayLab = (s) => (/^Losers/.test(s || "") ? "Losers · " : /^Winners/.test(s || "") ? "Winners · " : "") + bkLab(s);
-const dayOf = (u) => { const t = (u.start || 0) * 1000, n = Date.now(); return t <= n + 18 * 3600e3 && t > n - 3 * 864e5; };
+const dayOf = (u) => { const t = (u.start || 0) * 1000, n = Date.now(); return t <= n + 18 * 3600e3 && n < tourEnd(u); };
 function dayHero(ev, r, path, st) {
   const nx = r && (r.sets.find((x) => x.res === "called") || r.sets.find((x) => x.res === "live") || r.sets.find((x) => x.res === "next" || x.res === "wait"));
   const W = r ? r.sets.filter((x) => x.res === "w").length : 0, L = r ? r.sets.filter((x) => x.res === "l").length : 0;
@@ -1668,6 +1671,14 @@ document.addEventListener("click", async (e) => {
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
 render();
 if (navigator.onLine && (D.cfg.sgToken || D.cfg.repo) && (!D.lastCloud || Date.now() - new Date(D.lastCloud).getTime() > 10 * 60000)) syncAll();
+/* (v201) l'appli rouverte depuis l'arrière-plan, ou laissée ouverte : relue toutes les 5 min (avant : seulement au lancement) */
+let AUTO_AT = Date.now();
+function autoSync() {
+  if (document.hidden || !navigator.onLine || !(D.cfg.sgToken || D.cfg.repo)) return;
+  if (Date.now() - AUTO_AT < (+localStorage.getItem("sigo.dev.autosync") || 5 * 60000)) return;
+  AUTO_AT = Date.now(); syncAll();
+}
+document.addEventListener("visibilitychange", autoSync); setInterval(autoSync, 30000);
 window.addEventListener("online", () => cloudSoon());
 
 /* ------------------------------------------------------------ (v69) tirer vers le bas pour synchroniser */
